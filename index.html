@@ -1,146 +1,124 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Calculadora de Vendas</title>
+String cmd = "";
 
-  <style>
-    body {
-      margin: 0;
-      height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: radial-gradient(circle at top, #1b1f3b, #050510);
-      font-family: Arial, Helvetica, sans-serif;
-      color: #fff;
-    }
+void setup() {
+  Serial.begin(921600);
+}
 
-    .calculator {
-      background: rgba(20, 24, 60, 0.9);
-      border-radius: 20px;
-      padding: 20px;
-      width: 320px;
-      box-shadow: 0 0 30px rgba(120, 120, 255, 0.25);
-    }
-
-    .title {
-      text-align: center;
-      margin-bottom: 10px;
-      font-size: 1.2rem;
-      font-weight: bold;
-    }
-
-    .display {
-      width: 100%;
-      height: 60px;
-      margin-bottom: 15px;
-      background: #0b0f2a;
-      border-radius: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      padding: 10px;
-      font-size: 1.8rem;
-      box-sizing: border-box;
-      overflow-x: auto;
-    }
-
-    .buttons {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-    }
-
-    button {
-      height: 55px;
-      border: none;
-      border-radius: 12px;
-      font-size: 1.2rem;
-      cursor: pointer;
-      background: linear-gradient(145deg, #2a2f6b, #1a1e4f);
-      color: #fff;
-      transition: transform 0.1s, box-shadow 0.1s;
-    }
-
-    button:hover {
-      box-shadow: 0 0 10px rgba(120,120,255,0.4);
-    }
-
-    button:active {
-      transform: scale(0.95);
-    }
-
-    .operator {
-      background: linear-gradient(145deg, #6a5acd, #483d8b);
-    }
-
-    .equal {
-      grid-column: span 2;
-      background: linear-gradient(145deg, #9b4dff, #6a0dad);
-    }
-
-    .clear {
-      background: linear-gradient(145deg, #ff4d6d, #b3002d);
-    }
-  </style>
-</head>
-
-<body>
-  <div class="calculator">
-    <div class="title">🧮 Calculadora de Vendas</div>
-
-    <div id="display" class="display">0</div>
-
-    <div class="buttons">
-      <button class="clear" onclick="clearDisplay()">C</button>
-      <button onclick="append('%')">%</button>
-      <button onclick="append('/')" class="operator">÷</button>
-      <button onclick="append('*')" class="operator">×</button>
-
-      <button onclick="append('7')">7</button>
-      <button onclick="append('8')">8</button>
-      <button onclick="append('9')">9</button>
-      <button onclick="append('-')" class="operator">−</button>
-
-      <button onclick="append('4')">4</button>
-      <button onclick="append('5')">5</button>
-      <button onclick="append('6')">6</button>
-      <button onclick="append('+')" class="operator">+</button>
-
-      <button onclick="append('1')">1</button>
-      <button onclick="append('2')">2</button>
-      <button onclick="append('3')">3</button>
-
-      <button onclick="append('0')">0</button>
-      <button onclick="append('.')">.</button>
-      <button class="equal" onclick="calculate()">=</button>
-    </div>
-  </div>
-
-  <script>
-    const display = document.getElementById('display');
-
-    function append(value) {
-      if (display.innerText === '0') {
-        display.innerText = value;
-      } else {
-        display.innerText += value;
+void loop() {
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == '\n') {
+      cmd.trim();
+      int x = 0, y = 0;
+      if (sscanf(cmd.c_str(), "MOVE %d %d", &x, &y) == 2) {
+        Serial.printf("OK %d %d\n", x, y);
       }
+      cmd = "";
+    } else if (c != '\r') {
+      cmd += c;
     }
+  }
+  delayMicroseconds(50);
+}
 
-    function clearDisplay() {
-      display.innerText = '0';
-    }
+___________________________Python
 
-    function calculate() {
-      try {
-        display.innerText = Function('"use strict"; return (' + display.innerText + ')')();
-      } catch {
-        display.innerText = 'Erro';
-      }
-    }
-  </script>
-</body>
-</html>
+import time
+import serial
+import mss
+import numpy as np
+import cv2
+import random
+from pynput.mouse import Controller, Button, Listener
+
+SERIAL_PORT = "COM7"
+BAUD = 921600
+
+FOV_SIZE = 200
+SMOOTHNESS = 6.5
+HUMANIZE = True
+MIN_CONTOUR_AREA = 75
+SEND_INTERVAL = 0.0015
+
+mouse = Controller()
+ser = serial.Serial(SERIAL_PORT, BAUD, timeout=0)
+running = False
+last_send = 0
+
+def on_click(x, y, button, pressed):
+    global running
+    if button == Button.right:
+        running = pressed
+
+listener = Listener(on_click=on_click)
+listener.start()
+
+sct = mss.mss()
+
+try:
+    while True:
+        if not running:
+            time.sleep(0.01)
+            continue
+
+        monitor = sct.monitors[1]
+        cx = monitor["width"] // 2
+        cy = monitor["height"] // 2
+
+        bbox = {
+            "left": cx - FOV_SIZE//2,
+            "top": cy - FOV_SIZE//2,
+            "width": FOV_SIZE,
+            "height": FOV_SIZE
+        }
+
+        screenshot = sct.grab(bbox)
+        frame = np.array(screenshot)
+        frame = cv2.cvtColor(frame, cv2.COLOR_BGRA2BGR)
+
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+        thresh = cv2.threshold(blurred, 55, 255, cv2.THRESH_BINARY)[1]
+
+        contours, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+        best_target = None
+        best_distance = float('inf')
+
+        for cnt in contours:
+            area = cv2.contourArea(cnt)
+            if area < MIN_CONTOUR_AREA:
+                continue
+            M = cv2.moments(cnt)
+            if M["m00"] == 0:
+                continue
+            tx = int(M["m10"] / M["m00"])
+            ty = int(M["m01"] / M["m00"])
+            distance = ((tx - FOV_SIZE//2)**2 + (ty - FOV_SIZE//2)**2)**0.5
+            if distance < best_distance:
+                best_distance = distance
+                best_target = (tx, ty)
+
+        if best_target:
+            dx = best_target[0] - FOV_SIZE//2
+            dy = best_target[1] - FOV_SIZE//2
+
+            dx = int(dx / SMOOTHNESS)
+            dy = int(dy / SMOOTHNESS)
+
+            if HUMANIZE:
+                dx += random.randint(-1, 1)
+                dy += random.randint(-1, 1)
+
+            now = time.time()
+            if now - last_send > SEND_INTERVAL:
+                ser.write(f"MOVE {dx} {dy}\n".encode())
+                last_send = now
+
+            mouse.move(dx, dy)
+
+        time.sleep(0.0008)
+
+except KeyboardInterrupt:
+    ser.close()
+    listener.stop()
